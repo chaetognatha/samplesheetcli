@@ -1,0 +1,6 @@
+sample,fastq_1,fastq_2,strandedness
+Sample_A,/path/to/fastq/Sample_A_S1_L001_R1_001.fastq.gz,/path/to/fastq/Sample_A_S1_L001_R2_001.fastq.gz,auto
+Sample_B,/path/to/fastq/Sample_B_S2_L001_R1_001.fastq.gz,/path/to/fastq/Sample_B_S2_L001_R2_001.fastq.gz,auto
+Sample_C,/path/to/fastq/Sample_C_S3_L001_R1_001.fastq.gz,/path/to/fastq/Sample_C_S3_L001_R2_001.fastq.gz,auto
+Sample_D,/path/to/fastq/Sample_D_S4_L001_R1_001.fastq.gz,,auto
+Sample_E,/path/to/fastq/Sample_E_S5_L001_R1_001.fastq.gz,,auto
