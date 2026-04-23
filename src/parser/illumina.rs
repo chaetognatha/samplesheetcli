@@ -1,6 +1,6 @@
 use indexmap::IndexMap;
 
-use crate::Format;
+use super::Format;
 
 use super::{Parser, Section, SectionKind, Sheet};
 

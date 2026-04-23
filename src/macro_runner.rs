@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, anyhow, bail};
 
-use crate::Format;
 use crate::actions::{clear_cells, section_col_count, section_row_count, set_cell};
+use crate::parser::Format;
 use crate::parser::{Section, SectionKind, Sheet};
 
 // ---------------------------------------------------------------------------
@@ -330,11 +330,10 @@ pub fn run_macro(
 fn serialise_sheet(sheet: &Sheet) -> anyhow::Result<String> {
     use crate::parser::Parser as ParserTrait;
     use crate::parser::illumina::IlluminaV2Parser;
-    use crate::parser::nfcore::NfCoreParser;
 
     match sheet.format {
         Format::IlluminaV2 => IlluminaV2Parser::write(sheet),
-        Format::NfCore => NfCoreParser::write(sheet),
+        Format::FlatTable(_) => crate::parser::write_flat_table(sheet),
     }
 }
 

@@ -473,12 +473,12 @@ impl App {
     // -----------------------------------------------------------------------
 
     fn save(&mut self) -> Result<()> {
-        use crate::Format;
+        use crate::parser::Format;
         use crate::parser::Parser as ParserTrait;
 
         let content = match self.sheet.format {
             Format::IlluminaV2 => crate::parser::illumina::IlluminaV2Parser::write(&self.sheet)?,
-            Format::NfCore => crate::parser::nfcore::NfCoreParser::write(&self.sheet)?,
+            Format::FlatTable(_) => crate::parser::write_flat_table(&self.sheet)?,
         };
 
         std::fs::write(&self.file_path, content)?;
