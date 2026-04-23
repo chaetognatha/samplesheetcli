@@ -24,7 +24,7 @@ use crate::parser::{Section, SectionKind, Sheet};
 // ---------------------------------------------------------------------------
 
 const HELP_TEXT: &str = "\
-:w save  :q quit  :wq save+quit  :q! force quit  \
+:w save  :w <file> save copy  :q quit  :wq save+quit  :wq <file> save copy+quit  :q! force quit  \
 :rc/:revcomp reverse complement selected cell(s)  \
 :help show this message";
 
@@ -422,13 +422,32 @@ impl App {
     // -----------------------------------------------------------------------
 
     fn execute_command(&mut self, cmd: &str) {
-        match cmd {
-            "w" => match self.save() {
-                Ok(()) => self.status_msg = format!("\"{}\" written", self.file_name()),
-                Err(e) => self.status_msg = format!("Error writing: {}", e),
+        // Split into verb and optional argument so commands like `:w file.csv`
+        // and `:wq file.csv` can carry a target path.
+        let (verb, arg) = match cmd.splitn(2, ' ').collect::<Vec<_>>().as_slice() {
+            [v, a] => (*v, Some(a.trim())),
+            [v] => (*v, None),
+            _ => return,
+        };
+
+        match verb {
+            "w" => match arg {
+                // :w <filename> — write to a different file, keep editing the original
+                Some(path) => match self.save_to(std::path::Path::new(path)) {
+                    Ok(()) => self.status_msg = format!("\"{}\" written", path),
+                    Err(e) => self.status_msg = format!("Error writing: {}", e),
+                },
+                // :w — overwrite the file we opened
+                None => match self.save() {
+                    Ok(()) => self.status_msg = format!("\"{}\" written", self.file_name()),
+                    Err(e) => self.status_msg = format!("Error writing: {}", e),
+                },
             },
             "q" => {
-                if self.dirty {
+                if arg.is_some() {
+                    self.status_msg =
+                        ":q does not take an argument — did you mean :wq <file>?".to_string();
+                } else if self.dirty {
                     self.status_msg =
                         "Unsaved changes! Use :wq to save and quit, or :q! to force quit."
                             .to_string();
@@ -439,9 +458,20 @@ impl App {
             "q!" => {
                 self.quit = true;
             }
-            "wq" | "wq!" => match self.save() {
-                Ok(()) => self.quit = true,
-                Err(e) => self.status_msg = format!("Error writing: {}", e),
+            "wq" | "wq!" => match arg {
+                // :wq <filename> — write to a different file, then quit
+                Some(path) => match self.save_to(std::path::Path::new(path)) {
+                    Ok(()) => {
+                        self.status_msg = format!("\"{}\" written", path);
+                        self.quit = true;
+                    }
+                    Err(e) => self.status_msg = format!("Error writing: {}", e),
+                },
+                // :wq — overwrite the file we opened, then quit
+                None => match self.save() {
+                    Ok(()) => self.quit = true,
+                    Err(e) => self.status_msg = format!("Error writing: {}", e),
+                },
             },
             "rc" | "revcomp" => {
                 let section_name = self.active_section_name().to_string();
@@ -473,6 +503,17 @@ impl App {
     // -----------------------------------------------------------------------
 
     fn save(&mut self) -> Result<()> {
+        self.save_to(&self.file_path.clone())?;
+        self.dirty = false;
+        Ok(())
+    }
+
+    /// Serialise the sheet and write it to `path`.
+    ///
+    /// Unlike `save`, this does NOT update `self.file_path` or clear the dirty
+    /// flag — the user keeps editing the original file. This mirrors vim's
+    /// `:w <filename>` behaviour.
+    fn save_to(&self, path: &std::path::Path) -> Result<()> {
         use crate::parser::Format;
         use crate::parser::Parser as ParserTrait;
 
@@ -481,8 +522,7 @@ impl App {
             Format::FlatTable(_) => crate::parser::write_flat_table(&self.sheet)?,
         };
 
-        std::fs::write(&self.file_path, content)?;
-        self.dirty = false;
+        std::fs::write(path, content)?;
         Ok(())
     }
 
