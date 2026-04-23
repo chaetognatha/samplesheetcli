@@ -1,10 +1,10 @@
 # Samplesheetcli
 
-This project is a bit of a swiss army knife for working in sequencing bioinformatics
+This project is a bit of a swiss army knife for working with samplesheets in sequencing bioinformatics
 
 Many tasks depend on samplesheets - often in non-standard format but loosely based on CSV formats
 
-To begin with, this application will support nf-core samplesheets and illumina samplesheet v2
+To begin with, this application will support nf-core (CSV) samplesheets and illumina samplesheet v2
 
 ---
 
@@ -116,7 +116,6 @@ ssedit --format illuminav2 SampleSheet.csv --macro-script fix_projects.ssmacro -
 - When `--macro-script` is provided the TUI is **never opened** — the application runs headlessly
 - Macro execution is strict: an unknown instruction or an out-of-bounds navigation causes the application to exit with a non-zero status and a descriptive error message on stderr
 - The macro instruction set is intentionally minimal and maps 1:1 onto `actions.rs` operations so that interactive and scripted behaviour share the same code path
-- A future `:record` command mode feature could record an interactive session as a replayable macro script
 
 ---
 
@@ -149,3 +148,10 @@ ESC - resets the mode to normal mode
 :q - quit
 
 :wq - write and quit
+
+# Inspired by
+
+This project is inspired by (of course) vim 
+but also by https://github.com/maaslalani/sheets 
+which is an excellent csv editor for the terminal with vim-bindings
+and a much more mature project than this :)
