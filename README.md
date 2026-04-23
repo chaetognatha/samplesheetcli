@@ -50,7 +50,7 @@ When loading a stacked table file the parser:
 
 1. Reads the file line by line
 2. Detects section marker lines (e.g. `[SectionName]`) and uses them to split the file into named sections
-3. For each section, inspects the content to classify it as either a `TableSection` or a `KeyValueSection` based on format-specific rules (for Illumina v2 these rules are defined by the section name)
+3. For each section, inspects the content to classify it as either a `TableSection` or a `KeyValueSection` based on its structure: if any row in the section contains more than 2 non-empty fields it cannot be expressed as key:value pairs and is classified as a `Table`; otherwise it is classified as `KeyValue`. This rule is purely data-driven — no section names are hardcoded, so custom application sections are handled correctly automatically
 4. Parses the content of each section independently as a mini-CSV
 5. Assembles all sections in order into a `Sheet`, preserving the original file structure so it can be round-tripped cleanly on write
 

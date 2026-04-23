@@ -202,24 +202,31 @@ fn parse_illumina_v2(input: &str) -> anyhow::Result<Sheet> {
     })
 }
 
-/// Decide whether a section should be a Table.
-fn is_table_section(name: &str, lines: &[String]) -> bool {
-    // Explicit known tables
-    if name.ends_with("_Data") {
-        return true;
-    }
-    // If empty, default to KeyValue
+/// Decide whether a section should be a Table or KeyValue.
+///
+/// The rule is purely structural and applies to all Illumina v2 sections:
+///
+/// - If any row in the section has **more than 2 non-empty fields**, the
+///   section is a `Table` (it cannot be expressed as simple key:value pairs).
+/// - Otherwise (every row has at most 2 non-empty fields) it is `KeyValue`.
+///
+/// This matches the Illumina v2 spec intent: any section whose name ends with
+/// `_Data` will naturally have many columns and therefore classify as a Table,
+/// while settings/metadata sections like `[Header]`, `[Reads]`, and
+/// `[BCLConvert_Settings]` always use two-column key:value rows. Crucially,
+/// any custom application section follows the same rule automatically without
+/// needing to be named in the code.
+fn is_table_section(_name: &str, lines: &[String]) -> bool {
+    // Empty sections default to KeyValue — nothing to display either way.
     if lines.is_empty() {
         return false;
     }
-    // Heuristic: if the first row has 3+ non-empty fields and none of them
-    // are purely numeric, treat as Table (header row).
-    let first_fields = split_fields(&lines[0]);
-    let non_empty: Vec<&String> = first_fields.iter().filter(|f| !f.is_empty()).collect();
-    if non_empty.len() >= 3 && non_empty.iter().all(|f| f.parse::<f64>().is_err()) {
-        return true;
-    }
-    false
+    // If any row has more than 2 non-empty fields, this must be a Table.
+    lines.iter().any(|line| {
+        let fields = split_fields(line);
+        let non_empty = fields.iter().filter(|f| !f.is_empty()).count();
+        non_empty > 2
+    })
 }
 
 // ---------------------------------------------------------------------------
