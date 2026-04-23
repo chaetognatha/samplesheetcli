@@ -20,6 +20,15 @@ use crate::modes::Mode;
 use crate::parser::{Section, SectionKind, Sheet};
 
 // ---------------------------------------------------------------------------
+// Help text
+// ---------------------------------------------------------------------------
+
+const HELP_TEXT: &str = "\
+:w save  :q quit  :wq save+quit  :q! force quit  \
+:rc/:revcomp reverse complement selected cell(s)  \
+:help show this message";
+
+// ---------------------------------------------------------------------------
 // App
 // ---------------------------------------------------------------------------
 
@@ -357,6 +366,13 @@ impl App {
                 self.visual_anchor = None;
                 self.mode = Mode::Normal;
             }
+            KeyCode::Char(':') => {
+                // Enter Command mode while keeping the visual selection intact
+                // so that commands like :rc can operate on it
+                self.mode = Mode::Command;
+                self.command_buf = String::new();
+                self.status_msg = String::new();
+            }
             KeyCode::Char('y') => {
                 // Yank selection
                 let sel = self.visual_selection();
@@ -427,8 +443,27 @@ impl App {
                 Ok(()) => self.quit = true,
                 Err(e) => self.status_msg = format!("Error writing: {}", e),
             },
+            "rc" | "revcomp" => {
+                let section_name = self.active_section_name().to_string();
+                let selection = self.visual_selection();
+                match actions::rev_comp_cells(&mut self.sheet, &section_name, &selection) {
+                    Ok(n) => {
+                        self.dirty = true;
+                        self.visual_anchor = None;
+                        self.status_msg = format!(
+                            "reverse complemented {} cell{}",
+                            n,
+                            if n == 1 { "" } else { "s" }
+                        );
+                    }
+                    Err(e) => self.status_msg = format!("revcomp error: {}", e),
+                }
+            }
+            "help" => {
+                self.status_msg = HELP_TEXT.to_string();
+            }
             _ => {
-                self.status_msg = format!("Unknown command: :{}", cmd);
+                self.status_msg = format!("Unknown command: :{} (type :help for commands)", cmd);
             }
         }
     }

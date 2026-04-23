@@ -2,6 +2,143 @@
 // actions.rs — pure data-mutation helpers operating on Sheet
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Sequence operations
+// ---------------------------------------------------------------------------
+
+/// Compute the reverse complement of a DNA sequence.
+///
+/// Accepts A, T, C, G (upper or lower case). Returns an error listing any
+/// invalid characters found if the string contains anything else.
+pub fn reverse_complement(seq: &str) -> Result<String, String> {
+    let invalid: Vec<char> = seq
+        .chars()
+        .filter(|c| !matches!(c.to_ascii_uppercase(), 'A' | 'T' | 'C' | 'G'))
+        .collect();
+
+    if !invalid.is_empty() {
+        // Deduplicate while preserving order for a tidy error message
+        let mut unique: Vec<char> = Vec::new();
+        for c in invalid {
+            if !unique.contains(&c) {
+                unique.push(c);
+            }
+        }
+        return Err(format!(
+            "invalid nucleotide character(s) for reverse complement: {}",
+            unique
+                .iter()
+                .map(|c| format!("'{}'", c))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+
+    let rc: String = seq
+        .chars()
+        .rev()
+        .map(|c| match c.to_ascii_uppercase() {
+            'A' => {
+                if c.is_uppercase() {
+                    'T'
+                } else {
+                    't'
+                }
+            }
+            'T' => {
+                if c.is_uppercase() {
+                    'A'
+                } else {
+                    'a'
+                }
+            }
+            'C' => {
+                if c.is_uppercase() {
+                    'G'
+                } else {
+                    'g'
+                }
+            }
+            'G' => {
+                if c.is_uppercase() {
+                    'C'
+                } else {
+                    'c'
+                }
+            }
+            _ => unreachable!(),
+        })
+        .collect();
+
+    Ok(rc)
+}
+
+/// Apply reverse complement to every cell in `selection`, writing results
+/// back into the sheet.
+///
+/// Returns `Ok(n)` where n is the number of cells transformed, or an error
+/// string describing which cells contained invalid characters.
+pub fn rev_comp_cells(
+    sheet: &mut Sheet,
+    section: &str,
+    selection: &[(usize, usize)],
+) -> Result<usize, String> {
+    // First pass: validate all cells so we don't partially mutate on error.
+    let mut results: Vec<((usize, usize), String)> = Vec::new();
+    let mut errors: Vec<String> = Vec::new();
+
+    for &(row, col) in selection {
+        let val = get_cell(sheet, section, row, col);
+        match reverse_complement(&val) {
+            Ok(rc) => results.push(((row, col), rc)),
+            Err(e) => errors.push(format!("row {}, col {}: {}", row, col, e)),
+        }
+    }
+
+    if !errors.is_empty() {
+        return Err(errors.join(" | "));
+    }
+
+    for ((row, col), rc) in results {
+        set_cell(sheet, section, row, col, rc);
+    }
+
+    Ok(selection.len())
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_reverse_complement_basic() {
+        assert_eq!(reverse_complement("ATCG").unwrap(), "CGAT");
+        assert_eq!(reverse_complement("AAAA").unwrap(), "TTTT");
+        assert_eq!(reverse_complement("GCGC").unwrap(), "GCGC");
+    }
+
+    #[test]
+    fn test_reverse_complement_preserves_case() {
+        assert_eq!(reverse_complement("atcg").unwrap(), "cgat");
+    }
+
+    #[test]
+    fn test_reverse_complement_invalid() {
+        let err = reverse_complement("ATXG").unwrap_err();
+        assert!(err.contains("'X'"), "error was: {}", err);
+    }
+
+    #[test]
+    fn test_reverse_complement_multiple_invalid() {
+        let err = reverse_complement("XYZATCG").unwrap_err();
+        assert!(err.contains("'X'") && err.contains("'Y'") && err.contains("'Z'"));
+    }
+}
+
 use crate::parser::{Section, SectionKind, Sheet};
 
 // ---------------------------------------------------------------------------
